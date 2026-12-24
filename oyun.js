@@ -271,7 +271,8 @@ function oyunuBaslat(isimler, yeniTohum) {
     hazir: null, adim: 0, kuyruk: [], isleniyor: false,
   });
   desteKur();
-  Sahne.sifirla();
+  Sahne.sifirla(yeniTohum);   // tohum sadece yılan sahnelerinin çeşidini seçer: herkes aynı sahneyi görür
+  Korku.yenile();
   $('menu').hidden = true;
   $('menuBtn').hidden = false;
   oyunculariCiz();
@@ -1019,6 +1020,22 @@ window.addEventListener('keydown', e => {
   }
 });
 menuKur();
+
+// Görüntü kalitesi: Oto, cihaza göre kendisi ayarlar
+document.querySelectorAll('#kaliteSecimi button').forEach(b => {
+  b.classList.toggle('secili', b.dataset.k === Gorsel.secim);
+  b.onclick = () => Gorsel.sec(b.dataset.k);
+});
+
+// Ani korkular ne zaman olabilir? Oyuncu bir şey okurken ya da vazo kırılırken değil; sadece düşünürken.
+// Kararda oyunun sırları (yılanların yeri) hiç kullanılmaz: korkular ipucu vermez.
+Korku.izin(() => {
+  if (HIZLI.acik) return 'yok';
+  if (durum.asama === 'menu') return 'hafif';
+  if (['perde', 'kartEkrani', 'rakipEkrani', 'cikisEkrani', 'sonuc', 'baglantiEkrani'].some(id => !$(id).hidden)) return 'hafif';
+  if (durum.asama === 'yerlestir') return 'hafif';
+  return durum.asama === 'oyun' && !durum.mesgul && ['turBasi', 'secim', 'vur'].includes(durum.hazir) ? 'tam' : 'yok';
+});
 
 // iPhone'da iki parmakla ya da çift dokunuşla sayfa yakınlaşmasın (oyunda geri küçültülemiyordu)
 document.addEventListener('gesturestart', e => e.preventDefault());

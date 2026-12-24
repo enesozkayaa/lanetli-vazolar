@@ -20,6 +20,7 @@
   <div id="sahne"></div>
   <div id="vinyet"></div>
   <div id="flas"></div>
+  <div id="karanlik"></div>
 
   <header id="oyuncular"></header>
   <div id="deste" hidden></div>
@@ -59,6 +60,11 @@
       <div id="oyuncuSayisi" class="secenekler"></div>
       <div id="isimler"></div>
       <button id="baslaBtn">Mahzene in</button>
+      <h3>🎬 Görüntü kalitesi</h3>
+      <div id="kaliteSecimi" class="secenekler">
+        <button data-k="oto">Oto</button><button data-k="dusuk">Düşük</button><button data-k="orta">Orta</button><button data-k="yuksek">Yüksek</button>
+      </div>
+      <p class="eskiBag"><a href="eski/">🕰️ Eski görünümle oyna</a></p>
       <details>
         <summary>Nasıl oynanır?</summary>
         <ol>
@@ -129,7 +135,14 @@
 
   <!-- 3D motoru (Three.js) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <!-- Görüntü: gorsel (ışık, film efektleri) · doku (yüzeyler) · fizik · modeller · yilan · korku -->
+  <script src="gorsel.js"></script>
+  <script src="doku.js"></script>
+  <script src="fizik.js"></script>
+  <script src="modeller.js"></script>
+  <script src="yilan.js"></script>
   <script src="ses.js"></script>
+  <script src="korku.js"></script>
   <script src="sahne.js"></script>
   <script src="oyun.js"></script>
   <!-- Online oyun: PeerJS iki telefonu doğrudan bağlar; ag.js oda açma/katılma ve hamle aktarımını yapar -->
