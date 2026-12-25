@@ -6,7 +6,7 @@
 // Oyunu güncelleyip yüklerken ONBELLEK numarasını 1 artır.
 // =============================================================
 
-const ONBELLEK = 'lanetli-vazolar-v11';
+const ONBELLEK = 'lanetli-vazolar-v12';
 const DOSYALAR = [
   './', 'index.html', 'style.css', 'gorsel.js', 'doku.js', 'fizik.js', 'modeller.js',
   'yilan.js', 'ses.js', 'korku.js', 'sahne.js', 'oyun.js', 'ag.js',

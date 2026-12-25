@@ -56,7 +56,8 @@ vec4 yuzey( vec2 p ) {
         .replace('#include <normal_fragment_maps>', `
 	{ vec2 dx = dFdx( vPul ), dy = dFdy( vPul ); float gz = 0.00155 * ( 1.0 - zf ); vec2 dH = vec2( yuzey( vPul + dx ).x - zp.x, yuzey( vPul + dy ).x - zp.x ) * gz; dH = clamp( dH, -0.0016, 0.0016 );
 	  vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), R1 = cross( sy, normal ), R2 = cross( normal, sx ); float dt = dot( sx, R1 ) * faceDirection; vec3 gr = sign( dt ) * ( dH.x * R1 + dH.y * R2 ); normal = normalize( abs( dt ) * normal - gr ); }
-	roughnessFactor = mix( 0.30 + 0.22 * zn, 0.5, zf );`);
+	roughnessFactor = mix( 0.30 + 0.22 * zn, 0.5, zf );`)
+        .replace('#include <transmission_fragment>', '#include <transmission_fragment>\n	{ float L = dot( totalDiffuse, vec3( 0.30, 0.55, 0.15 ) ); totalDiffuse *= 1.0 / ( 1.0 + max( 0.0, L - 0.32 ) * 1.5 ); }');   // yakın ışıkta açık pullar patlamasın, deseni kaybolmasın
     };
     m.customProgramCacheKey = () => 'yilan' + (kafa ? 'K' : 'G');
     return m;
@@ -81,6 +82,23 @@ vec4 yuzey( vec2 p ) {
   }
   const kar = (a, b, t) => a.map((x, i) => x + (b[i] - x) * sik(t, 0, 1));
 
+  // Ağız içi yüzeyleri, menteşeye göre. t: 0 boğaz … 1 burun, x: -1 … 1
+  const damakN = (t, x, p) => { const tt = lerp(0.175, 0.985, t), w = gen(tt) * 0.985, k = 1 - x * x; return p.set(x * w, 0.001 + 0.013 * k * Math.sin(Math.min(1, t * 1.4) * 1.57) * (1 - t * 0.55) - 0.0035 * Math.exp(-(((Math.abs(x) - 0.42) / 0.11) ** 2)) * Math.sin(t * 3.14) + 0.0006 * Math.sin(t * 40 + 1.9 * Math.sin(x * 4.2 + 1) + Math.sin(t * 9)) * k * (0.45 + 0.55 * Math.sin(t * 15 + x * 3)), Z(tt) - EKLEM_Z); };
+  const tabanN = (t, x, p) => { const tt = lerp(0.175, 0.985, t), w = gen(tt) * 0.95, k = 1 - x * x; return p.set(x * w, 0.003 - 0.010 * k * Math.sin(Math.min(1, t * 2) * 1.57) * (1 - t * 0.4) + 0.0065 * Math.exp(-((x / 0.2) ** 2)) * Math.sin(Math.min(1, t * 1.5) * 3.14) + 0.0024 * Math.exp(-(((Math.abs(x) - 0.73) / 0.09) ** 2)) * Math.sin(t * 3.14) + 0.00030 * Math.sin(t * 23 + x * 4 + 2 * Math.sin(x * 6)) * Math.sin(t * 7 + x * 5 + 1), Z(tt) - EKLEM_Z); };
+  // Yutak: damakla dil tabanının arkasından geriye büzülen kıvrımlı et hunisi. Çene açıldıkça her karede yeniden gerilir
+  const YT = 0.20, YK = 64, YS = 14, YUTAK = (() => {
+    const cev = [], ro = new Float32Array((YS + 1) * YK), de = new Float32Array(ro.length), renk = new Float32Array((ro.length + 1) * 3), I = [];
+    for (let j = 0; j < YK; j++) { const u = j / YK, [x, v] = u < 0.38 ? [1 - 2 * u / 0.38, 0] : u < 0.5 ? [-1, (u - 0.38) / 0.12] : u < 0.88 ? [2 * (u - 0.5) / 0.38 - 1, 1] : [1, 1 - (u - 0.88) / 0.12]; cev.push({ v, b: Math.sin(v * 3.14159), a: damakN(YT + 0.008, x, V()), c: tabanN(YT + 0.008, x, V()) }); }
+    for (let i = 0; i <= YS; i++) for (let j = 0; j < YK; j++) {
+      const s = i / YS, b = j / YK * 6.28319, k = i * YK + j, g = Math.sin(Math.min(1, s * 1.5) * 1.5708), kv = 0.56 * Math.sin(9 * b + 1.3 * Math.sin(2 * b + 1)) + 0.30 * Math.sin(16 * b + 2 * Math.sin(3 * b) + s * 2) + 0.20 * Math.sin(5 * b + 2 + s * 3);
+      ro[k] = egriDeger([[0, 1], [0.3, 0.80], [0.6, 0.55], [0.8, 0.36], [1, 0.13]], s) * (1 + 0.17 * kv * g); de[k] = egriDeger([[0, 0], [0.3, 0.015], [0.6, 0.026], [0.8, 0.031], [1, 0.036]], s) + 0.0030 * kv * g * (1 - s * 0.5) + 0.0011 * Math.sin(s * 31 + 2 * Math.sin(b * 3)) * g;
+      renk.set([[0.38, 0.105, 0.105], [0.010, 0.001, 0.002]].reduce((p, q) => p.map((x, n) => lerp(x, q[n], Math.pow(s, 1.25)))).map(x => x * (1 - 0.42 * kv * g)), k * 3);
+      if (i < YS) { const n = (j + 1) % YK, a = i * YK; I.push(a + j, a + YK + j, a + n, a + n, a + YK + j, a + YK + n); } else I.push(k, YK * (YS + 1), i * YK + (j + 1) % YK);
+    }
+    return { cev, ro, de, renk, I };
+  })();
+  // Salya iplikleri: [yan (-1 sağ, 1 sol), çenedeki yer, genişliğe oranı, kalınlık, hangi açıklıkta kopar]
+  const SALYA = [[-1, 0.50, 0.90, 0.00100, 0.98], [1, 0.45, 0.92, 0.00085, 0.80], [1, 0.66, 0.86, 0.00075, 0.62], [-1, 0.72, 0.80, 0.00095, 0.88], [0.32, 0.90, 0.90, 0.00065, 0.52], [-1, 0.42, 0.93, 0.00115, 1.30]], SB = 14, SK = 5;
   function olustur() {
     const grup = new T.Group(); grup.visible = false;
     // Gövde
@@ -99,25 +117,64 @@ vec4 yuzey( vec2 p ) {
     const altG = izgara(48, 26, (t, f, p) => { const a = f * Math.PI, c = Math.cos(a), s = Math.sin(a); p.set(gen(t) * 0.965 * Math.sign(c) * Math.pow(Math.abs(c), 0.8), -alt(t) * Math.pow(s, 0.8) + 0.002, Z(t) - EKLEM_Z); return { uv: [f * 12, (1 - t) * 23] }; }, (t, f) => kar(KREM, [0.50, 0.42, 0.27], Math.min(f, 1 - f) * 2));
     altG.index.array.forEach((_, q, a) => { if (q % 3 === 0) { const x = a[q + 1]; a[q + 1] = a[q + 2]; a[q + 2] = x; } }); altG.computeVertexNormals();
     ustK.add(new T.Mesh(ustG, deri)); cene.add(new T.Mesh(altG, deri));
-    const et = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.24, vertexColors: true, side: T.DoubleSide, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-    const etRenk = (z, x) => { const d = sik((z - 0.002) / 0.10, 0, 1), c = kar([0.020, 0.002, 0.004], [0.62, 0.215, 0.20], Math.pow(d, 0.8)); return kar(c, [0.74, 0.42, 0.36], Math.abs(x) * 0.5 * d); };
-    const damak = izgara(40, 22, (t, f, p) => { const tt = lerp(0.175, 0.985, t), x = f * 2 - 1, w = gen(tt) * 0.985, k = 1 - x * x; p.set(x * w, 0.001 + 0.013 * k * Math.sin(Math.min(1, t * 1.4) * 1.57) * (1 - t * 0.55) - 0.0035 * Math.exp(-(((Math.abs(x) - 0.42) / 0.11) ** 2)) * Math.sin(t * 3.14) + 0.0007 * Math.sin(t * 85) * k, Z(tt) - EKLEM_Z); }, (t, f, p) => etRenk(p.z, f * 2 - 1));
-    const taban = izgara(40, 22, (t, f, p) => { const tt = lerp(0.175, 0.985, t), x = f * 2 - 1, w = gen(tt) * 0.95, k = 1 - x * x; p.set(x * w, 0.003 - 0.010 * k * Math.sin(Math.min(1, t * 2) * 1.57) * (1 - t * 0.4) + 0.0065 * Math.exp(-((x / 0.2) ** 2)) * Math.sin(Math.min(1, t * 1.5) * 3.14) + 0.0005 * Math.sin(t * 70 + x * 4), Z(tt) - EKLEM_Z); }, (t, f, p) => etRenk(p.z, f * 2 - 1));
+    const et = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.38, vertexColors: true, side: T.DoubleSide, clearcoat: 0.9, clearcoatRoughness: 0.13 });
+    // Islak ağız eti: kılcal damarlar, soluk lekeler, ince pürüz; ıslaklık parıltısı da pürüzü izler
+    et.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vE; float eY;
+float eh( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float eg( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( eh( i ), eh( i + vec3( 1, 0, 0 ) ), f.x ), mix( eh( i + vec3( 0, 1, 0 ) ), eh( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( eh( i + vec3( 0, 0, 1 ) ), eh( i + vec3( 1, 0, 1 ) ), f.x ), mix( eh( i + vec3( 0, 1, 1 ) ), eh( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+	{ vec3 q = vE + vec3( 4.137, 5.731, 3.377 ), fq = fwidth( vE ); float fw = max( fq.x, max( fq.y, fq.z ) ), ya = 1.0 - smoothstep( 0.0005, 0.0019, fw ), yb = 1.0 - smoothstep( 0.0003, 0.0009, fw );
+	  float a = eg( q * 190.0 ), b = eg( q * 640.0 ), w = eg( q * 120.0 ), m = smoothstep( 0.40, 0.70, eg( q * 47.0 + 9.1 ) ), d1 = 1.0 - abs( eg( q * vec3( 118.0, 96.0, 44.0 ) + w * 1.0 ) * 2.0 - 1.0 ), d2 = 1.0 - abs( eg( q * vec3( 330.0, 260.0, 150.0 ) + w * 2.0 ) * 2.0 - 1.0 );
+	  vec3 k = diffuseColor.rgb * ( 0.74 + 0.36 * a + 0.18 * ( b * yb + 0.5 * ( 1.0 - yb ) ) ); float dm = ( 0.85 * smoothstep( 0.90, 1.0, d1 ) * ( 0.2 + 0.8 * m ) + 0.40 * smoothstep( 0.88, 1.0, d2 ) * m ) * ya;
+	  k = mix( k, diffuseColor.rgb * vec3( 0.52, 0.17, 0.27 ), min( 1.0, dm ) * 0.62 ); k = mix( k, diffuseColor.rgb * vec3( 1.20, 1.50, 1.45 ), smoothstep( 0.58, 0.90, w ) * 0.42 );
+	  diffuseColor.rgb = k; eY = a * 0.55 * ya + b * 0.32 * yb + dm * 0.16 + w * 0.7 * ( 0.35 + 0.65 * ya ); }`)
+        .replace('#include <normal_fragment_maps>', `
+	{ vec2 dH = clamp( vec2( dFdx( eY ), dFdy( eY ) ) * 0.00105, -0.0006, 0.0006 ); vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), R1 = cross( sy, normal ), R2 = cross( normal, sx ); float dt = dot( sx, R1 ) * faceDirection; vec3 gr = sign( dt ) * ( dH.x * R1 + dH.y * R2 ); normal = normalize( abs( dt ) * normal - gr ); }`)
+        .replace('#include <transmission_fragment>', '#include <transmission_fragment>\n	{ float L = dot( totalDiffuse, vec3( 0.30, 0.55, 0.15 ) ); totalDiffuse *= 1.0 / ( 1.0 + max( 0.0, L - 0.30 ) * 1.7 ); }')   /* güçlü ışıkta et bembeyaz patlamasın, pembe kalsın */
+        .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\n#ifdef USE_CLEARCOAT\n	clearcoatNormal = normalize( mix( clearcoatNormal, normal, 0.75 ) );\n#endif');
+    };
+    et.customProgramCacheKey = () => 'yilanEt';
+    const etRenk = (z, x) => { const d = sik((z - 0.026) / 0.078, 0, 1), c = kar([0.38, 0.105, 0.105], [0.65, 0.250, 0.225], Math.pow(d, 0.8)); return kar(c, [0.76, 0.45, 0.38], Math.abs(x) * 0.5 * d); };
+    const damak = izgara(38, 24, (t, f, p) => { damakN(lerp(YT, 1, t), f * 2 - 1, p); }, (t, f, p) => etRenk(p.z, f * 2 - 1));
+    const taban = izgara(38, 24, (t, f, p) => { tabanN(lerp(YT, 1, t), f * 2 - 1, p); }, (t, f, p) => etRenk(p.z, f * 2 - 1));
     ustK.add(new T.Mesh(damak, et)); cene.add(new T.Mesh(taban, et));
     const nefesB = new T.Mesh(new T.TorusGeometry(0.0052, 0.0024, 8, 16), et); nefesB.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(nefesB.geometry.attributes.position.count * 3).map((_, q) => [0.58, 0.24, 0.22][q % 3]), 3)); nefesB.position.set(0, 0.006, 0.052); nefesB.rotation.x = -0.5; cene.add(nefesB);
     const delik = new T.Mesh(new T.SphereGeometry(0.0046, 10, 8), new T.MeshBasicMaterial({ color: 0x050001 })); delik.position.copy(nefesB.position); cene.add(delik);
-    const girtlak = new T.Mesh(new T.SphereGeometry(1, 18, 14), new T.MeshBasicMaterial({ color: 0x0a0102 })); girtlak.scale.set(0.044, 0.040, 0.036); girtlak.position.z = -0.062; girtlak.name = 'girtlak'; kafa.add(girtlak);   // karanlık boğaz
+    const yutakG = new T.BufferGeometry(); yutakG.setAttribute('position', new T.BufferAttribute(new Float32Array(YUTAK.renk.length), 3)); yutakG.setAttribute('color', new T.BufferAttribute(YUTAK.renk, 3)); yutakG.setIndex(YUTAK.I); yutakG.computeVertexNormals(); const yutak = new T.Mesh(yutakG, et); yutak.visible = false; kafa.add(yutak);
     // Yanak zarı: çene açılınca gerilir
     const ZS = 12, ZU = 7, zarG = new T.BufferGeometry(), zarP = new Float32Array(2 * (ZS + 1) * (ZU + 1) * 3), zarC = new Float32Array(zarP.length), zI = [];
     for (let y = 0; y < 2; y++) for (let i = 0; i <= ZS; i++) for (let j = 0; j <= ZU; j++) { const k = y * (ZS + 1) * (ZU + 1) + i * (ZU + 1) + j; const c = kar([0.10, 0.018, 0.018], [0.66, 0.27, 0.23], i / ZS); zarC.set(c, k * 3); if (i < ZS && j < ZU) zI.push(k, k + ZU + 1, k + 1, k + ZU + 1, k + ZU + 2, k + 1); }
     zarG.setAttribute('position', new T.BufferAttribute(zarP, 3)); zarG.setAttribute('color', new T.BufferAttribute(zarC, 3)); zarG.setIndex(zI); const zar = new T.Mesh(zarG, et); zar.frustumCulled = false; kafa.add(zar);
     // Zehir dişleri: katlanır, ağız açılınca dikleşir
-    const disM = new T.MeshPhysicalMaterial({ color: 0xf1e6c8, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08 }), kilifG = new T.SphereGeometry(1, 12, 9);
-    const disG = (() => { const S = 16, K = 9, P = [], J = []; for (let i = 0; i <= S; i++) { const t = i / S, a = t * 0.95, r = 0.0042 * Math.pow(1 - t, 0.72) + 0.00018, cy = -Math.sin(a) * 0.056, cz = (1 - Math.cos(a)) * -0.050; for (let j = 0; j <= K; j++) { const b = j / K * 6.2832; P.push(Math.cos(b) * r, cy + Math.sin(b) * r * Math.sin(a), cz + Math.sin(b) * r * Math.cos(a)); if (i < S && j < K) { const q = i * (K + 1) + j; J.push(q, q + 1, q + K + 1, q + 1, q + K + 2, q + K + 1); } } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(J); g.computeVertexNormals(); return g; })();
+    const disM = new T.MeshPhysicalMaterial({ color: 0xe6d8b4, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 }), zehirM = new T.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.17, clearcoat: 1, clearcoatRoughness: 0.07, side: T.DoubleSide }), damlaG = new T.SphereGeometry(1, 12, 9);
+    // Diş kılıfı: dişin kökünü saran, ucu yırtık, büzgülü et kıvrımı
+    const kilifG = (() => {
+      const S = 16, K = 24, P = [], C = [], J = [];
+      for (let i = 0; i <= S; i++) for (let j = 0; j <= K; j++) {
+        const v = Math.min(1, i / (S - 2)), ic = Math.max(0, i - (S - 2)) / 2, b = j / K * 6.28319 - 1.5708;
+        const yy = lerp(0.0100, -0.0190, v) + (0.0024 * Math.sin(3 * b + 1) + 0.0013 * Math.sin(7 * b + 0.4)) * v * v * v + ic * 0.0040, a = Math.asin(sik(-yy / 0.056, 0, 1));
+        let r = egriDeger([[0, 0.0140], [0.20, 0.0106], [0.48, 0.0094], [0.76, 0.0078], [0.93, 0.0067], [1, 0.0056]], v) * (1 - 0.34 * ic);
+        r *= 1 + v * (0.070 * Math.sin(5 * b + 2.2 * Math.sin(v * 4)) + 0.040 * Math.sin(11 * b + v * 5)); r += 0.00055 * Math.sin(v * 27 + 1.8 * Math.sin(b * 2)) * Math.sin(v * 3.14);
+        P.push(Math.cos(b) * r * 0.86, yy, -(1 - Math.cos(a)) * 0.050 + Math.sin(b) * r * 1.12); C.push(...kar(kar([0.62, 0.220, 0.205], [0.46, 0.090, 0.105], v * 1.1), [0.80, 0.46, 0.41], ic ? 0.1 : (v - 0.84) / 0.16 * 0.75));
+        if (i < S && j < K) { const q = i * (K + 1) + j; J.push(q, q + K + 1, q + 1, q + 1, q + K + 1, q + K + 2); }
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(J); g.computeVertexNormals(); return g;
+    })();
+    const disG = (() => { const S = 18, K = 12, P = [], C = [], J = []; for (let i = 0; i <= S; i++) { const t = i / S, a = t * 0.95, r = 0.0042 * Math.pow(1 - t, 0.72) + 0.00018, cy = -Math.sin(a) * 0.056, cz = (1 - Math.cos(a)) * -0.050; for (let j = 0; j <= K; j++) { const b = j / K * 6.2832; P.push(Math.cos(b) * r, cy + Math.sin(b) * r * Math.sin(a), cz + Math.sin(b) * r * Math.cos(a)); C.push(...kar(kar([0.34, 0.20, 0.09], [0.74, 0.62, 0.40], (t - 0.22) * 3.2), [0.90, 0.86, 0.74], (t - 0.5) * 2).map(x => x * (0.94 + 0.06 * Math.sin(j * 5.3 + i * 0.3)))); if (i < S && j < K) { const q = i * (K + 1) + j; J.push(q, q + 1, q + K + 1, q + 1, q + K + 2, q + K + 1); } } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(J); g.computeVertexNormals(); return g; })();
     disM.side = T.DoubleSide;
     const damlaM = new T.MeshPhysicalMaterial({ color: 0xe8f0b0, roughness: 0.04, transparent: true, opacity: 0.55, clearcoat: 1 });
-    const disler = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.0185, 0.004, 0.112); const d = new T.Mesh(disG, disM), k = new T.Mesh(kilifG, et); k.geometry = kilifG.clone(); k.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(k.geometry.attributes.position.count * 3).map((_, q) => [0.66, 0.27, 0.24][q % 3]), 3)); k.scale.set(0.0085, 0.0125, 0.0095); k.position.y = -0.003; const da = new T.Mesh(kilifG, damlaM); da.position.set(0, -0.0462, -0.0212); da.scale.set(0.0017, 0.0030, 0.0017); g.add(d, k, da); ustK.add(g); return { g, da }; });
-    const kucuk = [], kd = new T.ConeGeometry(0.0013, 0.0085, 5); [-1, 1].forEach(s => { for (let k = 0; k < 7; k++) { const tt = 0.52 + k * 0.058; kucuk.push([kd, Model.mat4([s * gen(tt) * 0.70, 0.0055, Z(tt) - EKLEM_Z], [-0.45, 0, 0])]); } }); cene.add(new T.Mesh(Model.birlestir(kucuk), disM));
+    const disler = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.0185, 0.004, 0.112); const d = new T.Mesh(disG, zehirM), k = new T.Mesh(kilifG, et); k.scale.x = s; const da = new T.Mesh(damlaG, damlaM); da.position.set(0, -0.0462, -0.0212); da.scale.set(0.0017, 0.0030, 0.0017); g.add(d, k, da); ustK.add(g); return { g, da }; });
+    const zar1 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); }, kd = new T.ConeGeometry(0.0012, 0.0080, 7).translate(0, 0.0036, 0);
+    { const L = []; [-1, 1].forEach(s => { for (let k = 0; k < 6; k++) { const z1 = zar1(k + s * 9), z2 = zar1(k * 3 + s * 5), tt = 0.50 + k * 0.066 + z2 * 0.018; L.push([kd, Model.mat4([s * gen(tt) * 0.69, 0.0050, Z(tt) - EKLEM_Z], [-0.60 - z1 * 0.35, 0, -s * (0.10 + z2 * 0.25)], [1, 0.62 + z1 * 0.55, 1])]); } }); cene.add(new T.Mesh(Model.birlestir(L), disM)); }
+    { const L = []; [-1, 1].forEach(s => { for (let k = 0; k < 7; k++) { const z1 = zar1(k * 2 + s * 7 + 40), z2 = zar1(k * 5 + s * 11 + 3), z3 = zar1(k * 9 + s * 3 + 17), tt = 0.41 + k * 0.058 + (z2 - 0.5) * 0.034; if (z3 < 0.16) continue; L.push([kd, Model.mat4([s * (0.0096 - k * 0.0005 + (z3 - 0.5) * 0.0030), 0.0135 - k * 0.0011, Z(tt) - EKLEM_Z], [Math.PI + 0.70 + z1 * 0.45, 0, (z2 - 0.5) * 0.7], [0.70 + z3 * 0.3, 0.34 + z1 * 0.62, 0.70 + z3 * 0.3])]); } }); ustK.add(new T.Mesh(Model.birlestir(L), disM)); }   // damaktaki iki sıra küçük diş
+    // Salya: çene açılınca uzayıp incelen, sonunda kopan iplikler
+    const salG = new T.BufferGeometry(), salP = new Float32Array(SALYA.length * (SB + 1) * SK * 3), salN = new Float32Array(salP.length), salI = [];
+    SALYA.forEach((_, s) => { for (let i = 0; i <= SB; i++) for (let j = 0; j < SK; j++) { const a = (s * (SB + 1) + i) * SK, b = a + SK, c = (j + 1) % SK, k = (a + j) * 3; salN[k] = Math.cos(j / SK * 6.28319); salN[k + 2] = Math.sin(j / SK * 6.28319); if (i < SB) salI.push(a + j, b + j, a + c, a + c, b + j, b + c); } });
+    salG.setAttribute('position', new T.BufferAttribute(salP, 3)); salG.setAttribute('normal', new T.BufferAttribute(salN, 3)); salG.setIndex(salI);
+    const salya = new T.Mesh(salG, new T.MeshPhysicalMaterial({ color: 0x34302c, roughness: 0.14, transparent: true, blending: T.AdditiveBlending, clearcoat: 1, clearcoatRoughness: 0.10, depthWrite: false })); salya.name = 'salya'; salya.visible = false; kafa.add(salya);
     // Gözler: dikey yarık bebek, damarlı iris
     const gozM = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0xffffff }); const gozU = { zOfke: { value: 0 } };
     gozM.onBeforeCompile = sh => { Object.assign(sh.uniforms, gozU); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position;');
@@ -132,11 +189,11 @@ varying vec3 vG; uniform float zOfke; vec3 zGk; float eh( float n ) { return fra
     // Çıngırak: sahiplerin renkleri
     const cinG = Model.birlestir([[new T.LatheGeometry([[0.004, -0.017], [0.026, -0.015], [0.033, -0.007], [0.0285, 0.001], [0.0335, 0.007], [0.027, 0.0145], [0.008, 0.017]].map(([r, y]) => new T.Vector2(r, y)), 20), new T.Matrix4().makeRotationX(Math.PI / 2).premultiply(new T.Matrix4().makeScale(1, 0.72, 1))]]);
     const cingirak = [0, 1, 2, 3].map(k => { const m = new T.Mesh(cinG, new T.MeshStandardMaterial({ roughness: 0.38, emissiveIntensity: 0.55 })); m.scale.setScalar((1.12 - k * 0.09) * OLCEK); m.castShadow = true; m.frustumCulled = false; grup.add(m); return m; });
-    kafa.traverse(o => { if (o.isMesh) { o.castShadow = o !== dil; o.receiveShadow = true; o.frustumCulled = false; } });
+    kafa.traverse(o => { if (o.isMesh) { o.castShadow = o !== dil && o !== salya; o.receiveShadow = true; o.frustumCulled = false; } });
 
     const dug = Array.from({ length: N }, () => V());
     return {
-      grup, G, poz, nor, kafa, ustK, cene, zarG, zarP, disler, dil, gozU, cingirak, dug, eski: dug.map(() => V()), cinYer: Array.from({ length: 5 }, () => V()),
+      grup, G, poz, nor, kafa, ustK, cene, zarG, zarP, yutak, salya, salP, kopuk: SALYA.map(() => 0), disler, dil, gozU, cingirak, dug, eski: dug.map(() => V()), cinYer: Array.from({ length: 5 }, () => V()),
       B: V(), F: V(0, 0, 1), bas: V(), iz: [], mod: 'iz', asili: false, dik: { h: 0, s: 1, cek: 0, yan: 0 }, bak: null, don: new T.Quaternion(), hizliBak: 9,
       agiz: 0, agizG: 0, ofke: 0, titre: 0, zaman: 0, buyuk: 1, dilZ: 1, hiz: 0, onB: V(), ara: ARA, yaricap: yari, gorunur: false,
     };
@@ -183,16 +240,22 @@ varying vec3 vG; uniform float zOfke; vec3 zGk; float eh( float n ) { return fra
   // ---------- Serbest: ip fiziği ----------
   function serbestBasla(y) { y.mod = 'serbest'; for (let i = 0; i < N; i++) y.eski[i].copy(y.dug[i]); }
   function serbestAdim(y, dt) {
-    const kac = Math.max(1, Math.min(4, Math.round(dt / 0.008))), h = dt / kac, d = y.dug, e = y.eski; if (!dt) return;
+    const kac = Math.max(1, Math.min(4, Math.round(dt / 0.008))), h = dt / kac, d = y.dug, e = y.eski, son_ = Math.pow(y.bak ? 0.90 : 0.992, h / 0.008); if (!dt) return;   // saldırırken kaslar gergin: gövde savrulmaz, kuyruk masada kalır
     TT.set(0, 0, 1).applyQuaternion(y.kafa.quaternion);
     for (let a = 0; a < kac; a++) {
       for (let i = 0; i < N; i++) {
-        const p = d[i], o = e[i], vx = (p.x - o.x) * 0.992, vy = (p.y - o.y) * 0.992, vz = (p.z - o.z) * 0.992; o.copy(p); p.x += vx; p.y += vy - 9.81 * h * h; p.z += vz;
+        const p = d[i], o = e[i], vx = (p.x - o.x) * son_, vy = (p.y - o.y) * son_, vz = (p.z - o.z) * son_; o.copy(p); p.x += vx; p.y += vy - 9.81 * h * h; p.z += vz;
         const g = Fizik.zemin(p.x, p.z) + yari[i] * 0.82; if (p.y < g && p.y > g - 0.4) { p.y = g; o.x += (p.x - o.x) * 0.35; o.z += (p.z - o.z) * 0.35; o.y = g; }
       }
       son.copy(y.bas).addScaledVector(TT, -KAFA_ARKA * y.buyuk); d[0].copy(son);
       for (let i = 1; i < 14; i++) { gz.copy(son).addScaledVector(TT, -i * ARA * 0.96); d[i].lerp(gz, 0.55 * Math.pow(1 - i / 14, 1.3)); }   // boyun kası: kafanın arkasında gergin durur
-      for (let i = 1; i < N; i++) { gz.subVectors(d[i], d[i - 1]); const l = gz.length() || 1e-5; if (l > ARA) d[i].copy(d[i - 1]).addScaledVector(gz, ARA / l); else if (l < ARA * 0.55) d[i].copy(d[i - 1]).addScaledVector(gz, ARA * 0.55 / l); }
+      if (y.bak) for (let i = 2; i < 70 && i < N; i++) {                 // kafa durunca gövde hızıyla ağzın önüne taşmasın: kafanın arkasına dayanır
+        gz.subVectors(d[i], y.bas); const u = gz.dot(TT), yanl = Math.sqrt(Math.max(0, gz.lengthSq() - u * u)), f = u + (KAFA_ARKA + Math.min(i, 9) * ARA * 0.5) * y.buyuk - Math.max(0, yanl - 0.075 * y.buyuk) * 2.6;
+        if (f > 0) { const p = d[i], o = e[i], vx = p.x - o.x, vy = p.y - o.y, vz = p.z - o.z, n = Math.max(0, vx * TT.x + vy * TT.y + vz * TT.z); p.addScaledVector(TT, -f); o.set(p.x - vx + TT.x * n, p.y - vy + TT.y * n, p.z - vz + TT.z * n); }
+      }
+      for (let i = 1; i < N; i++) {                                      // her halka arkasındakini çekerken hızından verir: gövdenin ağırlığı olur, kuyruk kırbaç gibi savrulmaz
+        gz.subVectors(d[i], d[i - 1]); const l = gz.length() || 1e-5, k = l > ARA ? ARA / l - 1 : l < ARA * 0.55 ? ARA * 0.55 / l - 1 : 0; if (k) { d[i].addScaledVector(gz, k); if (i > 1) e[i - 1].addScaledVector(gz, k * 0.88); }
+      }
     }
     gz.subVectors(d[N - 1], d[N - 3]).normalize(); for (let i = 0; i < 5; i++) y.cinYer[i].copy(d[N - 1]).addScaledVector(gz, (0.012 + i * 0.026) * OLCEK);
   }
@@ -233,17 +296,40 @@ varying vec3 vG; uniform float zOfke; vec3 zGk; float eh( float n ) { return fra
     // Çene: 0 kapalı, 1 sonuna kadar açık
     y.agizG += (y.agiz - y.agizG) * (dt ? 1 - Math.exp(-dt * 34) : 1);
     const a = Math.max(0, y.agizG), ua = -a * 0.62, aa = a * 1.02; y.ustK.rotation.x = ua; y.cene.rotation.x = aa;
-    y.disler.forEach(({ g, da }, i) => { g.rotation.x = lerp(1.35, -0.30, sik(a * 1.35, 0, 1)); g.visible = a > 0.05; g.rotation.z = (i ? 1 : -1) * 0.05; const f = (y.zaman * 0.6 + i * 0.4) % 1; da.scale.setScalar(0.0006 + 0.0022 * f); da.scale.y *= 1.5 + f; });
+    y.disler.forEach(({ g, da }, i) => { g.rotation.x = lerp(1.35, -0.30, sik(a * 1.35, 0, 1)); g.visible = a > 0.05; g.rotation.z = (i ? 1 : -1) * 0.05; const f = (y.zaman * 0.6 + i * 0.4) % 1; da.scale.setScalar(0.0005 + 0.0016 * f); da.scale.y *= 1.5 + f; });
     const zp = y.zarP, cu = Math.cos(ua), su = Math.sin(ua), ca = Math.cos(aa), sa = Math.sin(aa);
     for (let s = 0; s < 2; s++) for (let i = 0; i <= ZS_; i++) {
       const t = lerp(0.18, 0.50, i / ZS_), z = Z(t) - EKLEM_Z, x = gen(t) * 0.975 * (s ? 1 : -1), Y1 = 0.002, y1 = Y1 * cu - z * su, z1 = Y1 * su + z * cu, y2 = Y1 * ca - z * sa, z2 = Y1 * sa + z * ca;
       for (let j = 0; j <= ZU_; j++) { const u = j / ZU_, b = Math.sin(u * 3.14159), k = (s * (ZS_ + 1) * (ZU_ + 1) + i * (ZU_ + 1) + j) * 3; zp[k] = x * (1 - b * 0.13 * a); zp[k + 1] = lerp(y1, y2, u) - 0.002; zp[k + 2] = lerp(z1, z2, u) * (1 - b * 0.30 * a * (i / ZS_)) + EKLEM_Z; }
     }
     y.zarG.attributes.position.needsUpdate = true; y.zarG.computeVertexNormals();
+    // Yutak: huninin ağzı damakla dil tabanının arka kenarına tutunur, içi geriye doğru büzülür; yutkunur gibi hafifçe oynar
+    y.yutak.visible = a > 0.05;
+    if (y.yutak.visible) {
+      const P = y.yutak.geometry.attributes.position.array, { cev, ro, de } = YUTAK, yut = 1 + 0.10 * Math.sin(y.zaman * 7) * a; let oy = 0, oz = 0;
+      for (const c of cev) { const v = c.v, y1 = c.a.y * cu - c.a.z * su, z1 = c.a.y * su + c.a.z * cu, y2 = c.c.y * ca - c.c.z * sa, z2 = c.c.y * sa + c.c.z * ca; c.x = lerp(c.a.x, c.c.x, v) * (1 - c.b * 0.13 * a); c.y = lerp(y1, y2, v); c.z = lerp(z1, z2, v) * (1 - c.b * 0.15 * a); oy += c.y / YK; oz += c.z / YK; }
+      for (let i = 0, k = 0; i <= YS; i++) { const s = i / YS, g = lerp(1, yut, s); for (let j = 0; j < YK; j++, k++) { const c = cev[j], r = ro[k] * g; P[k * 3] = c.x * r; P[k * 3 + 1] = oy + (c.y - oy) * r - 0.002 + 0.005 * s * a; P[k * 3 + 2] = oz + (c.z - oz) * r - de[k] + EKLEM_Z; } }
+      const u = ro.length * 3; P[u] = 0; P[u + 1] = oy - 0.002 + 0.005 * a; P[u + 2] = oz - 0.039 + EKLEM_Z; y.yutak.geometry.attributes.position.needsUpdate = true; y.yutak.geometry.computeVertexNormals();
+    }
+    // Salya: iki çene arasında gerilir, sarkar; fazla açılınca ortadan kopar ve yukarıda sallanır
+    y.salya.visible = a > 0.16; if (a < 0.10) y.kopuk.fill(0);
+    if (y.salya.visible) {
+      const yc = gz.set(0, -1, 0).applyQuaternion(hq.copy(y.don).invert()), P = y.salP; let k = 0;
+      SALYA.forEach(([yan, t, or, kal, kopar], s) => {
+        const kp = y.kopuk[s] = Math.max(y.kopuk[s], sik((a - kopar) / 0.10, 0, 1)), x1 = yan * gen(t) * or, z0 = Z(t) - EKLEM_Z, ya = 0.004, y1 = ya * cu - z0 * su - 0.002, z1 = ya * su + z0 * cu + EKLEM_Z, zb = z0 * 0.96, y2 = 0.006 * ca - zb * sa - 0.002, z2 = 0.006 * sa + zb * ca + EKLEM_Z, x2 = x1 * 0.90, L = Math.hypot(y2 - y1, z2 - z1);
+        for (let i = 0; i <= SB; i++) {
+          const u = i / SB, ust = u <= 0.5, w = ust ? u * 2 : (1 - u) * 2, sark = 4 * u * (1 - u) * L * 0.07, sal = Math.sin(y.zaman * 11 + s * 2) * 0.004 * w * w;
+          const bx = lerp(x1, x2, u) + yc.x * sark, by = lerp(y1, y2, u) + yc.y * sark, bz = lerp(z1, z2, u) + yc.z * sark, boy = ust ? L * 0.34 * w : 0.004 * w, kx = (ust ? x1 : x2) + yc.x * boy + (ust ? sal : 0), ky = (ust ? y1 : y2) + yc.y * boy, kz = (ust ? z1 : z2) + yc.z * boy + (ust ? sal * 0.6 : 0);
+          const px = lerp(bx, kx, kp), py = lerp(by, ky, kp), pz = lerp(bz, kz, kp), r0 = kal * (0.34 + 0.9 * Math.pow(Math.abs(2 * u - 1), 2.5) + 1.1 * Math.exp(-(((u - 0.60) / 0.05) ** 2))), r1 = i === SB / 2 ? 0 : kal * (0.55 + (ust ? 1.7 * Math.exp(-(((w - 0.84) / 0.13) ** 2)) : 0.4)), r = lerp(r0, r1, kp);
+          for (let j = 0; j < SK; j++) { const b = j / SK * 6.28319; P[k++] = px + Math.cos(b) * r; P[k++] = py; P[k++] = pz + Math.sin(b) * r; }
+        }
+      });
+      y.salya.geometry.attributes.position.needsUpdate = true;
+    }
     y.gozU.zOfke.value += (y.ofke - y.gozU.zOfke.value) * Math.min(1, dt * 8 || 1);
 
     // Dil: ara ara titreyerek çıkar
-    const cev = (y.zaman * (y.ofke ? 1.1 : 0.55)) % 1, uz = (cev < 0.36 ? Math.sin(cev / 0.36 * 3.14159) : 0) * 0.075 * y.dilZ, dp = y.dil.geometry.attributes.position; y.dil.visible = uz > 0.004 && a < 0.45; (y.girtlak ??= y.kafa.getObjectByName('girtlak')).visible = a > 0.12;
+    const cev = (y.zaman * (y.ofke ? 1.1 : 0.55)) % 1, uz = (cev < 0.36 ? Math.sin(cev / 0.36 * 3.14159) : 0) * 0.075 * y.dilZ, dp = y.dil.geometry.attributes.position; y.dil.visible = uz > 0.004 && a < 0.45;
     if (y.dil.visible) { const k0 = a > 0.25 ? 0.040 : 0.072; for (let i = 0; i < dp.count; i++) { const c = i % 4, u = Math.floor(i / 4) / 14, s = c < 2 ? -1 : 1, cat = Math.max(0, u - 0.55) / 0.45, ic = c === 1 || c === 2 ? 0 : 1; const x = s * (cat * 0.013 + (ic ? 0.0021 * (1 - cat * 0.8) : 0)), z = k0 + u * uz, yy = -0.0035 - a * 0.028 + Math.sin(y.zaman * 34 - u * 3) * 0.020 * u * uz / 0.075 - u * u * 0.012; dp.setXYZ(i, x, yy, z); } dp.needsUpdate = true; y.dil.geometry.computeVertexNormals(); }
   }
   const ZS_ = 12, ZU_ = 7;

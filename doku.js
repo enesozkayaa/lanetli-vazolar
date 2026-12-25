@@ -152,8 +152,8 @@ void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( 
 
     // ----- Kemik: gözenekli, lekeli -----
     kemik: { olcek: [0.4, 0.4], boy: 0.5, ao: 5, y: /* glsl */`
-vec4 y( vec2 u ) { vec4 v = vor( u, vec2( 60.0 ), 1.0 ); float g = ss( 0.4, 0.1, v.x ) * step( 0.6, v.z ) * ss( 0.45, 0.6, fbm( u, vec2( 6.0 ), 4, 2.0 ) ); float ct = ss( 0.018, 0.0, abs( fbm( u, vec2( 4.0 ), 6, 3.0 ) - 0.5 ) ) * ss( 0.45, 0.6, gk( u, vec2( 5.0 ), 4.0 ) );
-	return vec4( fbm( u, vec2( 12.0 ), 6, 5.0 ) * 0.0030 - g * 0.0014 - ct * 0.0022, g, ct, 0.0 ); }`, b: /* glsl */`
+vec4 y( vec2 u ) { vec4 v = vor( u, vec2( 118.0 ), 1.0 ); float g = ss( 0.42, 0.08, v.x ) * step( 0.45, v.z ) * ss( 0.50, 0.68, fbm( u, vec2( 7.0 ), 4, 2.0 ) ); float ct = ss( 0.018, 0.0, abs( fbm( u, vec2( 4.0 ), 6, 3.0 ) - 0.5 ) ) * ss( 0.45, 0.6, gk( u, vec2( 5.0 ), 4.0 ) );
+	return vec4( fbm( u, vec2( 12.0 ), 6, 5.0 ) * 0.0030 - g * 0.00065 - ct * 0.0022, g * 0.7, ct, 0.0 ); }`, b: /* glsl */`
 void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 5.0 ), 6, 7.0 ), k = ss( 0.45, 0.75, fbm( u, vec2( 4.0 ), 6, 8.0 ) ); c = mix( R( 196.0, 176.0, 138.0 ), R( 228.0, 214.0, 182.0 ), n ); c = mix( c, R( 104.0, 78.0, 48.0 ), k * 0.7 ); c *= 1.0 - 0.6 * h.y - 0.6 * h.z; p = 0.62 + 0.25 * k; e = 0.0; }` },
 
     // ----- Eldiven derisi -----

@@ -78,8 +78,8 @@ const Sahne = (() => {
     Gorsel.degisince((A, yolDegisti) => { golgeAyarla(A); if (yolDegisti) sahne.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); });
     ren.domElement.addEventListener('webglcontextrestored', () => { Doku.yenile(); ortamYansimasi(); });
     // Ağır modeller menü açıkken teker teker hazırlanır (açılış takılmasın)
-    let bekleyen = 0; const isler = [() => { yilan = Yilan.olustur(); sahne.add(yilan.grup); }, ...Korku.kur(ic())];
-    surekli(() => { if (++bekleyen % 3) return true; const f = isler.shift(); if (f) { f(); return true; } derle(); return false; });
+    let bekleyen = 0, suren = false; const isler = [() => { yilan = Yilan.olustur(); sahne.add(yilan.grup); }, ...Korku.kur(ic())];
+    surekli(() => { if (!suren && ++bekleyen % 3) return true; const f = isler[0]; if (f) { suren = f() === false; if (!suren) isler.shift(); return true; } derle(); return false; });
     ren.setAnimationLoop(dongu);
   }
 
@@ -369,7 +369,9 @@ const Sahne = (() => {
   async function donusUst(y, olaylar) {                                // tavandan, başımızın üstünden sarkar
     const f = kamYon(), q = KAM.son.clone().addScaledVector(f, 0.80), n = []; for (let i = 0; i < 66; i++) n.push(V(q.x + Math.sin(i * 0.17) * 0.05 * Math.min(1, i / 8), KAM.son.y + 0.42 + i * 0.05, q.z)); Yilan.yoldan(y, n); y.bak = V(q.x, -3, q.z + 0.2); y.hizliBak = 5; const y0 = y.B.y;
     fenerIt(0.35); Ses.zincir(); duman(V(q.x, KAM.son.y + 0.3, q.z), 6, 0.1, 0x6a6058, 0.22, 0.25, 0.1); yuzIsik.userData.hedef = 0.9; Ses.nefesKulak(0); y.dilZ = 1.2;
-    await animasyon(1.75, (t, ham) => { y.B.set(q.x + Math.sin(ham * 5) * 0.05, lerp(y0, q.y + 0.03, t), q.z + Math.sin(ham * 3) * 0.03); }); await bekle(0.35); y.bak = KAM.son; y.hizliBak = 3.2; await bekle(0.85); await saldir(y, olaylar, { kasil: 0.10, sure: 0.10 });
+    await animasyon(1.75, (t, ham) => { y.B.set(q.x + Math.sin(ham * 5) * 0.05, lerp(y0, q.y + 0.03, t), q.z + Math.sin(ham * 3) * 0.03); }); await bekle(0.35); y.bak = KAM.son; y.hizliBak = 4.5; const p0 = y.B.clone(), kr = V(-f.x, 0, -f.z).normalize();
+    await animasyon(0.85, t => { const a = 2.45 * t; y.B.copy(p0).addScaledVector(kr, 0.085 * (1 - Math.cos(a))); y.B.y = p0.y - 0.085 * Math.sin(a); });   // boynunu J gibi kıvırır, yüzünü bize kaldırır
+    await saldir(y, olaylar, { kasil: 0.10, sure: 0.10 });
   }
   async function donusOmuz(y, olaylar, r) {                            // omzumuzun üstünden süzülür, önümüze geçip yüzünü döner
     const s = r() < 0.5 ? -1 : 1, f = kamYon(), sag = V(-f.z, 0, f.x).normalize().multiplyScalar(s), ust = V().crossVectors(sag, f).multiplyScalar(s).normalize(), k = KAM.son.clone(), at = (a, b, c) => k.clone().addScaledVector(sag, a).addScaledVector(f, b).addScaledVector(ust, c);
@@ -421,11 +423,21 @@ const Sahne = (() => {
   // ================= Kamera =================
   function genelKonum() { const k = Math.max(1, 0.98 / kamera.aspect); return V(0, 5.05 * k, 4.65 * k); }     // dik telefonda geri çekil ki 30 vazo sığsın
   function kameraGit(konum, hedef, sure = 1.1) { const k0 = bakis.konum.clone(), h0 = bakis.hedef.clone(); return animasyon(sure, t => { bakis.konum.lerpVectors(k0, konum, t); bakis.hedef.lerpVectors(h0, hedef, t); }); }
+  // Çekiç sağdan iner, biz soldan bakarız: başımızı, öndeki sıranın iki vazosu arasından görecek kadar yana kaydırırız
+  function bosAralik(v, u) {
+    let en = 0, enU = -9;
+    for (let k = 0; k <= 13; k++) {
+      const dx = -k * 0.08, c = u / Math.hypot(dx, u); let a = 9;
+      vazolar.forEach(o => { if (o === v || o.kirik) return; const x = o.konum.x - v.konum.x, z = o.konum.z - v.konum.z; if (z > 0.2 && z < Math.min(1.25, u)) a = Math.min(a, Math.abs(x - dx * z / u) * c - o.profil.rEn * o.olcek); });
+      const p = Math.min(a, 0.15) - k * 0.006; if (p > enU) { enU = p; en = dx; }
+    }
+    return en;
+  }
   function odakla(i, sure = 1.0) {
     const v = vazolar[i]; genelBakista = false; cekic.visible = false; KAM.bakHedef = 0;
-    odakIsigi.position.set(v.konum.x - 0.85, 2.7, v.konum.z + 1.25); odakIsigi.target.position.set(v.konum.x, 0.25, v.konum.z); const i0 = odakIsigi.intensity; animasyon(0.8, t => { odakIsigi.intensity = lerp(i0, 17, t); });
-    const dik = kamera.aspect < 0.8, u = dik ? 2.05 : 1.50;
-    const p = kameraGit(V(v.konum.x + 0.12, v.yukseklik + (dik ? 1.45 : 1.10), v.konum.z + u), V(v.konum.x, v.yukseklik * (dik ? 0.42 : 0.62), v.konum.z), sure);
+    const dik = kamera.aspect < 0.8, uz = dik ? 2.05 : 1.50, dx = bosAralik(v, uz), u = Math.sqrt(Math.max(1, uz * uz - dx * dx * 0.75));
+    odakIsigi.position.set(v.konum.x - (dx < -0.2 ? 1.30 : 0.85), 2.6, v.konum.z + (dx < -0.2 ? 0.55 : 1.25)); odakIsigi.target.position.set(v.konum.x, 0.25, v.konum.z); const i0 = odakIsigi.intensity; animasyon(0.8, t => { odakIsigi.intensity = lerp(i0, 17, t); });
+    const p = kameraGit(V(v.konum.x + (dx || 0.12), v.yukseklik + (dik ? 1.45 : 1.10), v.konum.z + u), V(v.konum.x, v.yukseklik * (dik ? 0.42 : 0.62), v.konum.z), sure);
     p.then(() => setTimeout(() => { if (!v.kirik) kirikHazirla(v); }, 60));
     return p;
   }
@@ -483,7 +495,7 @@ const Sahne = (() => {
     ku.set(0, -1, 0.17).applyQuaternion(f.aski.quaternion); fenerIsik.target.position.copy(gp).addScaledVector(ku, 3); fenerIsik.intensity = 150 * tit; fenerDolgu.intensity = 15 * tit; f.y.alev.material.uniforms.zGuc.value = Math.max(0, tit); f.y.hale.material.opacity = 0.30 * tit; f.y.cam.material.emissiveIntensity = 0.5 * tit;
     mumlar.forEach(m => { const t = (0.80 + 0.12 * Math.sin(z * 9 + m.faz) + 0.08 * Math.sin(z * 23 + m.faz * 2) + (rnd() - 0.5) * 0.08) * ORTAM.mum * (m.yanik ? m.guc : 0); m.isikGuc = t; m.alev.visible = m.hale.visible = t > 0.02; m.alev.material.uniforms.zGuc.value = t; m.alev.material.uniforms.zEgim.value = (1 - ORTAM.mum) * 0.9 + Math.sin(z * 2.1 + m.faz) * 0.06; m.hale.material.opacity = 0.30 * t; });
     mumIsiklari.forEach(l => { const m = l.userData.mum; m.alev.getWorldPosition(l.position); l.position.y += 0.05; l.position.x *= 0.985; l.position.z *= 0.985; l.intensity = 2.3 * m.isikGuc; });
-    ay.intensity = 1.5 + ORTAM.cakma * 26; gokIsik.intensity = (0.35 + 0.65 * ORTAM.fener) + ORTAM.cakma * 7; yuzIsik.intensity += ((yuzIsik.userData.hedef || 0) - yuzIsik.intensity) * Math.min(1, dt * 14); yuzIsik.position.copy(KAM.son); yuzIsik.position.y += 0.22; yuzIsik.position.x -= 0.2; par.p.material.uniforms.zI.value = 0.55 * ORTAM.fener + 0.1 + ORTAM.cakma;
+    ay.intensity = 1.5 + ORTAM.cakma * 26; gokIsik.intensity = (0.35 + 0.65 * ORTAM.fener) + ORTAM.cakma * 7; yuzIsik.intensity += ((yuzIsik.userData.hedef || 0) - yuzIsik.intensity) * Math.min(1, dt * 14); { const k = yuzIsik.userData.kay; yuzIsik.position.copy(KAM.son); yuzIsik.position.y += k ? k.y : 0.22; yuzIsik.position.x += k ? k.x : -0.2; if (k) yuzIsik.position.z += k.z; } par.p.material.uniforms.zI.value = 0.55 * ORTAM.fener + 0.1 + ORTAM.cakma;
   }
   function kare(dt) {
     zaman += dt; Model.alevZaman.value = zaman; havaTozu.material.uniforms.zZ.value = zaman;

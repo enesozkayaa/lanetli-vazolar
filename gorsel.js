@@ -26,7 +26,7 @@ const Gorsel = (() => {
   let ren, kap, P = null, genis = 1, yuksek = 1, dinamik = 1, zaman = 0;
   // Anlık ekran efektleri: korku anlarında sahne.js değiştirir, burada yavaşça söner
   const FX = { sars: 0, kirmizi: 0, nabiz: 0, poz: 1.0, odakUzak: 4, odakGuc: 0, kis: 0, soluk: 0 };
-  const damlalar = Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0));
+  const damlalar = Array.from({ length: 14 }, () => new T.Vector4(0, 0, 0, 0));
 
   // ---------- Tam ekran geçişi ----------
   const ekranKam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), ekranSahne = new T.Scene();
@@ -53,7 +53,7 @@ void main() { vec3 t = texture2D( tK, vUv ).rgb * 4.0;
 	t += ( texture2D( tK, vUv + vec2( zP.x, 0.0 ) ).rgb + texture2D( tK, vUv - vec2( zP.x, 0.0 ) ).rgb + texture2D( tK, vUv + vec2( 0.0, zP.y ) ).rgb + texture2D( tK, vUv - vec2( 0.0, zP.y ) ).rgb ) * 2.0;
 	t += texture2D( tK, vUv + zP ).rgb + texture2D( tK, vUv - zP ).rgb + texture2D( tK, vUv + vec2( zP.x, -zP.y ) ).rgb + texture2D( tK, vUv + vec2( -zP.x, zP.y ) ).rgb;
 	gl_FragColor = vec4( t / 16.0, 1.0 ); }`, { tK: { value: null }, zP: { value: new T.Vector2() } }, { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor });
-    M.son = gecis(`varying vec2 vUv; uniform sampler2D tRenk, tParla, tDerin; uniform vec2 zP; uniform vec4 zDamla[ 7 ];
+    M.son = gecis(`varying vec2 vUv; uniform sampler2D tRenk, tParla, tDerin; uniform vec2 zP; uniform vec4 zDamla[ 14 ];
 uniform float zPoz, zParla, zZaman, zAci, zSars, zKirmizi, zNabiz, zOdakUzak, zOdakGuc, zYakin, zUzak, zSoluk;
 float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float uzaklik( vec2 u ) { float z = texture2D( tDerin, u ).x; return zYakin * zUzak / ( zUzak - z * ( zUzak - zYakin ) ); }
@@ -64,9 +64,13 @@ vec3 film( vec3 v ) {
 	return clamp( mat3( 1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602 ) * v, 0.0, 1.0 ); }
 void main() {
 	vec2 u = vUv, m = ( u - 0.5 ) * vec2( zAci, 1.0 ); float r = length( m ); float isik = 0.0;
-	// merceğe sıçrayan zehir damlaları: arkasındaki görüntüyü büker
-	for ( int i = 0; i < 7; i ++ ) { vec4 d = zDamla[ i ]; if ( d.w <= 0.0 ) continue; vec2 q = ( u - d.xy ) * vec2( zAci, 1.0 ); q.y *= q.y > 0.0 ? 0.55 : 1.0; float l = length( q ) / d.z;
-		if ( l < 1.0 ) { float k = sqrt( 1.0 - l * l ); u -= q * ( 1.6 - k ) * 0.85 * d.w; isik += ( pow( max( 0.0, dot( normalize( vec3( q / d.z, k ) ), normalize( vec3( -0.45, 0.6, 0.65 ) ) ) ), 24.0 ) * 0.55 - l * l * l * 0.08 ) * d.w; } }
+	// merceğe sıçrayan zehir damlaları: gerçek su damlası gibi, arkasındaki görüntü içinde ters ve küçük görünür
+	vec3 ton = vec3( 1.0 );
+	for ( int i = 0; i < 14; i ++ ) { vec4 d = zDamla[ i ]; if ( d.w <= 0.0 ) continue; vec2 q = ( vUv - d.xy ) * vec2( zAci, 1.0 ); if ( abs( q.x ) > d.z * 1.4 || abs( q.y ) > d.z * 2.4 ) continue;
+		q.y *= q.y > 0.0 ? 0.64 : 1.0; float fi = float( i ), an = atan( q.y, q.x ), l = length( q ) / d.z * ( 1.0 + 0.13 * sin( an * 2.0 + fi * 2.1 ) + 0.07 * sin( an * 3.0 + fi * 4.7 ) );
+		if ( l < 1.0 ) { float kn = smoothstep( 1.0, 0.70, l ) * d.w; vec3 dn = normalize( vec3( q / d.z, sqrt( 1.0 - l * l ) * 1.1 + 0.05 ) );
+			u = mix( u, clamp( d.xy - q / d.z * vec2( 0.16, 0.24 ), 0.02, 0.98 ), kn ); ton *= mix( vec3( 1.0 ), vec3( 0.98, 1.0, 0.80 ) * ( 1.18 - 0.50 * l * l * l ), kn );
+			isik += ( pow( max( 0.0, dot( dn, normalize( vec3( -0.50, 0.62, 0.60 ) ) ) ), 46.0 ) * 1.9 + smoothstep( 0.50, 0.90, l ) * smoothstep( 0.25, 0.9, dot( normalize( q + 1e-6 ), vec2( 0.5, -0.86 ) ) ) * 0.42 ) * kn; } }
 	vec2 kay = m * r * zSars * 0.035;
 	vec3 c;
 	#ifdef ORNEK
@@ -81,7 +85,7 @@ void main() {
 	c = texture2D( tRenk, u ).rgb;
 	#endif
 	if ( zSars > 0.01 ) { c.r = mix( c.r, texture2D( tRenk, u + kay ).r, 0.85 ); c.b = mix( c.b, texture2D( tRenk, u - kay ).b, 0.85 ); }
-	c = mix( c, texture2D( tParla, u ).rgb, zParla ) + isik * vec3( 0.95, 1.0, 0.72 ) * 0.35;
+	c = mix( c, texture2D( tParla, u ).rgb, zParla ) * ton + isik * vec3( 0.95, 1.0, 0.72 ) * 0.35;
 	float kar = 1.0 - ( 0.52 + 0.22 * zNabiz ) * smoothstep( 0.32, 1.12, r );
 	c *= zPoz * kar;
 	c = film( c );
@@ -137,7 +141,7 @@ void main() {
     zaman += dt;
     ren.info.reset();
     if (!P) {
-      ren.toneMappingExposure = FX.poz * 1.5;
+      ren.toneMappingExposure = FX.poz * 0.74;      // three.js bunu 0.6'ya böler: diğer kalitelerle aynı loşluk
       ren.setRenderTarget(null); ren.render(sahne, kamera);
     } else {
       ren.setRenderTarget(P.ana); ren.render(sahne, kamera);
@@ -164,7 +168,8 @@ void main() {
 
   // Yılan ısırınca merceğe zehir sıçrar
   function damlaSicrat() {
-    damlalar.forEach((d, i) => d.set(0.15 + Math.random() * 0.7, 0.3 + Math.random() * 0.62, (i ? 0.010 : 0.030) + Math.random() * 0.018, 1));
+    const r = Math.random, cx = 0.36 + r() * 0.28, cy = 0.48 + r() * 0.22;                                   // tek noktadan saçılır: uzağa giden damla küçük olur
+    damlalar.forEach((d, i) => { const a = r() * 6.283, u = 0.07 + Math.pow(r(), 0.7) * 0.44; d.set(cx + Math.cos(a) * u * 0.85, cy + Math.sin(a) * u, i < 2 ? 0.013 + r() * 0.006 : 0.0028 + r() * r() * 0.0085, 1); });
   }
 
   // ---------- Hıza göre kendini ayarlama ----------
