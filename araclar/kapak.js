@@ -9,7 +9,7 @@ window.Kapak = (() => {
     const k = h + font + B; if (izDepo.has(k)) return izDepo.get(k);
     const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), f = `${font.split('|')[0]} ${B}px ${font.split('|')[1]}`; g.font = f; const nokta_ = h === 'İ'; if (nokta_) h = 'I'; const m = g.measureText(h), W = Math.ceil(m.width + B * 0.8), H = Math.ceil(B * 1.9), ox = Math.round(B * 0.4), oy = Math.round(B * 1.25);
     c.width = W; c.height = H; g.font = f; g.fillStyle = '#fff'; g.fillText(h, ox, oy);
-    if (nokta_) { const n = g.measureText('.'), b = 1.18, gen_ = (n.actualBoundingBoxRight + n.actualBoundingBoxLeft) * b, orta = ox + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2; g.save(); g.translate(orta - gen_ / 2 + n.actualBoundingBoxLeft * b, oy - m.actualBoundingBoxAscent - B * 0.055 - Math.max(0, n.actualBoundingBoxDescent) * b); g.scale(b, b); g.fillText('.', 0, 0); g.restore(); }   // yazı tipinde İ yok: noktası, aynı yazı tipinin noktasından yapılır
+    if (nokta_) { const n = g.measureText('.'), b = 1.95, gen_ = (n.actualBoundingBoxRight + n.actualBoundingBoxLeft) * b, orta = ox + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2; g.save(); g.translate(orta - gen_ / 2 + n.actualBoundingBoxLeft * b, oy - m.actualBoundingBoxAscent - B * 0.004 - Math.max(0, n.actualBoundingBoxDescent) * b); g.scale(b, b); g.fillText('.', 0, 0); g.restore(); }   // yazı tipinde İ yok: noktası, aynı yazı tipinin noktasından yapılır
     const d = g.getImageData(0, 0, W, H).data, a = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : d[(y * W + x) * 4 + 3] / 255);
     // yürüyen kareler: her kare kenarda geçiş noktası
     const kom = new Map(), nk = new Map(), id = (x, y, dik) => (y * (W + 2) + x) * 2 + dik, nokta = (x, y, dik) => { const q = id(x, y, dik); if (!nk.has(q)) { const p = a(x, y), r = dik ? a(x, y + 1) : a(x + 1, y), t = (0.5 - p) / (r - p); nk.set(q, dik ? [x, y + t] : [x + t, y]); } return q; }, bag = (p, q) => { kom.set(p, q); };
@@ -60,7 +60,7 @@ float kf( vec3 p ) { return kg( p ) * 0.52 + kg( p * 2.1 + 3.7 ) * 0.28 + kg( p 
         .replace('#include <color_fragment>', `#include <color_fragment>
 	{ vec3 p = vE + vec3( 3.137, 2.731, 4.377 ); float a = kf( p * 13.0 ), b = kf( p * 60.0 ), c = kg( p * 420.0 ); float e = a * 0.82 + b * 0.18; zK = smoothstep( 0.652, 0.664, e ); float kn = smoothstep( 0.630, 0.652, e ) * ( 1.0 - zK );
 	  float ct = smoothstep( 0.955, 1.0, 1.0 - abs( kg( p * 34.0 + b * 1.4 ) * 2.0 - 1.0 ) ) * ( 1.0 - zK ) * smoothstep( 0.45, 0.6, kg( p * 9.0 ) );
-	  vec3 s = mix( vec3( 0.200, 0.002, 0.004 ), vec3( 0.440, 0.012, 0.010 ), b ) * ( 0.78 + 0.44 * a ); s = mix( s, vec3( 0.050, 0.001, 0.002 ), ct * 0.85 ); s = mix( s, vec3( 0.300, 0.050, 0.030 ), kn * 0.6 );
+	  vec3 s = mix( vec3( 0.290, 0.003, 0.005 ), vec3( 0.620, 0.016, 0.013 ), b ) * ( 0.78 + 0.44 * a ); s = mix( s, vec3( 0.050, 0.001, 0.002 ), ct * 0.85 ); s = mix( s, vec3( 0.300, 0.050, 0.030 ), kn * 0.6 );
 	  vec3 t = mix( vec3( 0.330, 0.120, 0.058 ), vec3( 0.560, 0.265, 0.145 ), kf( p * 110.0 ) ) * ( 0.75 + 0.4 * c );
 	  diffuseColor.rgb = mix( s, t, zK ); zR = mix( 0.26 + 0.12 * b, 0.88, zK ); zY = ( 1.0 - zK ) * 1.0 + a * 0.6 + b * 0.10 - ct * 0.35 + c * mix( 0.015, 0.11, zK ); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = zR;')
@@ -90,7 +90,7 @@ float kf( vec3 p ) { return kg( p ) * 0.52 + kg( p * 2.1 + 3.7 ) * 0.28 + kg( p 
     const h = Korku.ic.hortlak; h.visible = true; h.scale.setScalar(A.hort ?? 1.15); h.position.set(C.x + (A.hx ?? (simge ? 0.60 : 0.88)), A.hy ?? -0.92, C.z + (A.hz ?? -1.75)); h.lookAt(C.x, h.position.y, C.z + 3); h.rotateX(A.egil ?? 0.30); h.userData.kafa.rotation.set(A.hbas ?? -0.12, 0, 0.12); h.userData.kafa.position.y += A.hk ?? 0.10; h.userData.kafa.position.z += 0.05; h.userData.gozM.emissiveIntensity = A.goz ?? 5; h.userData.isik?.(A.hi ?? 1.1);
     if (!simge) {
       const mat = sirMalzeme();
-      const z = yazi('LANETLİ VAZOLAR', { font: '400|Creepster', boy: A.boy ?? 0.26, kalin: 0.07, ara: 0.008, mat, egim: 0.9 }); z.g.position.set(C.x, 0.004, C.z + (A.yz ?? 0.78)); z.g.rotation.x = -0.06; S.sahne.add(z.g); window.YAZI = z;
+      const z = yazi('LANETLİ VAZOLAR', { font: '400|Creepster', boy: A.boy ?? 0.26, kalin: A.kalin ?? 0.034, ara: 0.008, mat, egim: 0.9 }); z.g.position.set(C.x, 0.004, C.z + (A.yz ?? 0.78)); z.g.rotation.x = -0.06; S.sahne.add(z.g); window.YAZI = z;
     }
     S.bakis.konum.set(C.x + (A.kx ?? 0), A.ky ?? (simge ? 0.62 : 0.56), C.z + (A.kz ?? (simge ? 1.8 : 2.4))); S.bakis.hedef.set(C.x, A.hedY ?? (simge ? 0.53 : 0.56), C.z);
     S.yuzIsik.userData.hedef = A.yuz ?? 0.5; S.ayGolge?.(); S.ORTAM.cakma = A.cakma ?? 0.10; S.FX.poz = A.poz ?? 1.15; await S.bekle(1.2);
